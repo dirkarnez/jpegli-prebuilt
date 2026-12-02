@@ -30,8 +30,8 @@ jobs:
       BUILD_TARGET: wasm32
       EM_VERSION: 3.1.51
       NODE_VERSION: 21
-      TARGET_REPO: google/jpegl
-      TARGET_PATH: ./jpegl
+      TARGET_REPO: google/jpegli
+      TARGET_PATH: ./jpegli
 
     steps:
     # - name: Harden Runner
