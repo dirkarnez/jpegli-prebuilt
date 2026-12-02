@@ -19,10 +19,7 @@ jobs:
       matrix:
         os: [ ubuntu-latest ] # , windows-latest, macos-latest
         target-ref: [ c7d342c25d3587ac0110c915989ad94f414b6c8d ]
-        include:
-          - variant: scalar
-          - variant: simd-128
-          - variant: simd-256
+        variant: [ scalar, simd-128, simd-256 ]
     runs-on: ${{ matrix.os }}
     name: WASM wasm32/${{ matrix.variant }}
     env:
