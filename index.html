@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+
+<body>    
+  <input type="file" id="files-input" multiple>
+  <script>
+    const fileInputElement = document.getElementById("files-input");
+    fileInputElement.addEventListener("change", async function () {
+      const fileList = Array
+      .from(this.files);
+
+      /*
+      const ok = fileList
+        .every(a => new RegExp("\\.zip\\.\\d+$").test(a.name));
+
+      if (ok && fileList.length > 0) {
+        fileList.sort((a, b) => {
+          const nthRegex = new RegExp("\\.zip\\.(\\d+)$");
+          return Number(a.name.match(nthRegex)[1]) - Number(b.name.match(nthRegex)[1]);
+        });
+      }
+      */
+
+      const uint8ArrayList = await Promise.all(fileList.map(file => {
+        return new Promise((res) => {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            res(new Uint8Array(event.target.result));
+          }
+          reader.readAsArrayBuffer(file);
+        });
+      }));
+
+      debugger;
+    }, false);
+  </script>
+</body>
+</html>
