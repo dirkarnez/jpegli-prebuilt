@@ -111,7 +111,12 @@ jobs:
           -DJPEGLI_ENABLE_EXAMPLES=OFF \
           -DJPEGLI_ENABLE_JNI=OFF \
           -DJPEGLI_ENABLE_MANPAGES=OFF \
-          -DJPEGLI_ENABLE_TOOLS=OFF
+          -DJPEGLI_ENABLE_TOOLS=ON \
+          -DJPEGLI_STATIC=ON \
+          -DJPEGLI_ENABLE_WASM_THREADS=ON \
+          -DCMAKE_INSTALL_PREFIX="build-wasm32/cmake-installation" && \
+          ninja -C "build-wasm32" install && \
+          ls -R
           
     - name: ccache stats
       run: ccache --show-stats
@@ -128,12 +133,12 @@ jobs:
       uses: thedoctor0/zip-release@master
       with:
         type: 'zip'
-        directory: '${{ env.TARGET_PATH }}/build-wasm32'
+        directory: '${{ env.TARGET_PATH }}/build-wasm32/cmake-installation'
         filename: "${{ github.event.repository.name }}-${{ github.ref_name }}.zip"
         
     - name: Release prebuilt
       uses: ncipollo/release-action@v1
       with:
-        artifacts: "${{ env.TARGET_PATH }}/build-wasm32/${{ github.event.repository.name }}-${{ github.ref_name }}.zip"
+        artifacts: "${{ env.TARGET_PATH }}/build-wasm32/cmake-installation/${{ github.event.repository.name }}-${{ github.ref_name }}.zip"
         allowUpdates: true
         token: ${{ secrets.GITHUB_TOKEN }}
