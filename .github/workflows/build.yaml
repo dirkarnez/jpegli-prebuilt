@@ -133,12 +133,12 @@ jobs:
       uses: thedoctor0/zip-release@master
       with:
         type: 'zip'
-        directory: '${{ env.TARGET_PATH }}/build-wasm32/cmake-installation'
-        filename: "${{ github.event.repository.name }}-${{ github.ref_name }}.zip"
+        directory: '${{ env.TARGET_PATH }}/build-wasm32'
+        filename: "${{ github.event.repository.name }}-${{ github.ref_name }}-${{ matrix.variant }}.zip"
         
     - name: Release prebuilt
       uses: ncipollo/release-action@v1
       with:
-        artifacts: "${{ env.TARGET_PATH }}/build-wasm32/cmake-installation/${{ github.event.repository.name }}-${{ github.ref_name }}.zip"
+        artifacts: "${{ env.TARGET_PATH }}/build-wasm32/${{ github.event.repository.name }}-${{ github.ref_name }}-${{ matrix.variant }}.zip"
         allowUpdates: true
         token: ${{ secrets.GITHUB_TOKEN }}
