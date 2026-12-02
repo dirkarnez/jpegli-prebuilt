@@ -1,0 +1,137 @@
+name: build-actions-workflow
+on:
+  push:
+    # Sequence of patterns matched against refs/tags
+    tags:
+      - 'v*' # Push events to matching v*, i.e. v1.0, v20.15.10
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+    contents: write
+    
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ ubuntu-latest ] # , windows-latest, macos-latest
+        target-ref: [ c7d342c25d3587ac0110c915989ad94f414b6c8d ]
+        include:
+          - variant: scalar
+          - variant: simd-128
+          - variant: simd-256
+    runs-on: ${{ matrix.os }}
+    name: WASM wasm32/${{ matrix.variant }}
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      BUILD_TARGET: wasm32
+      EM_VERSION: 3.1.51
+      NODE_VERSION: 21
+      TARGET_REPO: google/jpegl
+      TARGET_PATH: ./jpegl
+
+    steps:
+    # - name: Harden Runner
+    #   uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
+    #   with:
+    #     egress-policy: audit
+    
+    - uses: actions/checkout@v7
+      with:
+        repository: ${{ env.TARGET_REPO }}
+        path: ${{ env.TARGET_PATH }}
+        submodules: true
+        ref: ${{ matrix.target-ref }}
+        fetch-depth: 1
+        
+    - name: Install build deps
+      working-directory: ${{ env.TARGET_PATH }}
+      run: |
+        sudo ./tools/scripts/install_deps.sh build
+
+    - name: Git environment
+      id: git-env
+      working-directory: ${{ env.TARGET_PATH }}
+      run: |
+        echo "parent=$(git rev-parse ${{ github.sha }}^)" >> $GITHUB_OUTPUT
+      shell: bash
+      
+    - name: ccache
+      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: build-wasm-${{ runner.os }}-${{ github.sha }}-${{ matrix.variant }}
+        restore-keys: |
+          build-wasm-${{ runner.os }}-${{ steps.git-env.outputs.parent }}-${{ matrix.variant }}
+
+    - name: Install node
+      uses: actions/setup-node@v7.2.0
+      with:
+        node-version: ${{env.NODE_VERSION}}
+
+    - name: Get non-EMSDK node path
+      run: which node >> $HOME/.base_node_path
+
+    - name: Install emsdk
+      uses: mymindstorm/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
+      # TODO(deymo): We could cache this action but it doesn't work when running
+      # in a matrix.
+      with:
+        version: ${{env.EM_VERSION}}
+        no-cache: true
+
+    - name: Set EMSDK node version
+      run: |
+        echo "NODE_JS='$(cat $HOME/.base_node_path)'" >> $EMSDK/.emscripten
+        emsdk construct_env
+
+    # TODO(deymo): Build and install other dependencies like libpng, libjpeg,
+    # etc.
+    - name: Build
+      working-directory: ${{ env.TARGET_PATH }}
+      run: |
+        mkdir -p ${CCACHE_DIR}
+        echo "max_size = 200M" > ${CCACHE_DIR}/ccache.conf
+        if [[ "${{ matrix.variant }}" == "simd-128" ]]; then
+          export ENABLE_WASM_SIMD=1
+        fi
+        if [[ "${{ matrix.variant }}" == "simd-256" ]]; then
+          export ENABLE_WASM_SIMD=2
+        fi
+        SKIP_TEST=1 TARGETS=all \
+        ./ci.sh release \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DJPEGLI_ENABLE_BENCHMARK=OFF \
+          -DJPEGLI_ENABLE_DEVTOOLS=OFF \
+          -DJPEGLI_ENABLE_DOXYGEN=OFF \
+          -DJPEGLI_ENABLE_EXAMPLES=OFF \
+          -DJPEGLI_ENABLE_JNI=OFF \
+          -DJPEGLI_ENABLE_MANPAGES=OFF \
+          -DJPEGLI_ENABLE_TOOLS=OFF
+          
+    - name: ccache stats
+      run: ccache --show-stats
+
+    # - name: Test
+    #   if: |
+    #     github.event_name == 'push' ||
+    #     (github.event_name == 'pull_request' &&
+    #      contains(github.event.pull_request.labels.*.name, 'CI:full'))
+    #   run: |
+    #     ./ci.sh test -E 'bash_test'
+
+    - name: Archive Release
+      uses: thedoctor0/zip-release@master
+      with:
+        type: 'zip'
+        directory: '${{ env.TARGET_PATH }}/build-wasm32'
+        filename: "${{ github.event.repository.name }}-${{ github.ref_name }}.zip"
+        
+    - name: Release prebuilt
+      uses: ncipollo/release-action@v1
+      with:
+        artifacts: "${{ env.TARGET_PATH }}/build-wasm32/${{ github.event.repository.name }}-${{ github.ref_name }}.zip"
+        allowUpdates: true
+        token: ${{ secrets.GITHUB_TOKEN }}
